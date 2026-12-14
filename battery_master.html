@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>手機續命大師 </title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #151b26;
+      --border: #283244;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --gold: #eab308;
+      --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+      touch-action: none;
+    }
+    .game-container {
+      width: 100%;
+      max-width: 520px;
+      height: 100vh;
+      max-height: 780px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .title { font-size: 1.2rem; font-weight: 800; letter-spacing: 1px; }
+    .controls { display: flex; gap: 6px; align-items: center; }
+    select, button {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid #334155;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary { background: var(--blue); color: #0f172a; border: none; }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: var(--muted);
+      background: rgba(0,0,0,0.25);
+      padding: 8px 12px;
+      border-radius: 10px;
+      margin-top: 8px;
+    }
+    .phones-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+      position: relative;
+      z-index: 2;
+    }
+    .phone {
+      background: #0f172a;
+      border: 2px solid #334155;
+      border-radius: 16px;
+      height: 220px;
+      padding: 10px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      position: relative;
+      transition: border-color 0.15s, transform 0.1s;
+    }
+    .phone:active { transform: scale(0.97); }
+    .phone.charging { border-color: var(--green); box-shadow: 0 0 14px rgba(34,197,94,0.3); }
+    .phone.low { border-color: var(--red); animation: pulseRed 0.6s infinite alternate; }
+    .phone.full { border-color: var(--gold); box-shadow: 0 0 14px rgba(234,179,8,0.35); }
+    @keyframes pulseRed {
+      from { box-shadow: 0 0 4px rgba(239,68,68,0.2); }
+      to { box-shadow: 0 0 16px rgba(239,68,68,0.75); }
+    }
+    .phone-key {
+      font-size: 0.7rem;
+      color: var(--muted);
+      background: #1e293b;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .ring-wrap {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ring-wrap svg { transform: rotate(-90deg); width: 68px; height: 68px; }
+    .ring-bg { fill: none; stroke: #1e293b; stroke-width: 6; }
+    .ring-fg { fill: none; stroke: var(--green); stroke-width: 6; stroke-linecap: round; transition: stroke 0.15s; }
+    .bolt { position: absolute; font-size: 1.3rem; font-weight: bold; }
+    .pct { font-size: 0.9rem; font-weight: 800; }
+    .event-tag {
+      font-size: 0.68rem;
+      text-align: center;
+      min-height: 28px;
+      line-height: 1.2;
+      color: #fca5a5;
+      font-weight: 700;
+    }
+    .arena { flex: 1; position: relative; width: 100%; }
+    svg#cable-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .powerbank {
+      width: 96px;
+      height: 145px;
+      background: linear-gradient(145deg, #6488a6, #476885);
+      border: 2px solid #93c5fd;
+      border-radius: 16px;
+      position: absolute;
+      bottom: 18px;
+      left: calc(50% - 48px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      z-index: 3;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.5);
+    }
+    .powerbank:active { cursor: grabbing; }
+    .pb-screen {
+      background: #0f172a;
+      color: #4ade80;
+      font-family: monospace;
+      font-size: 0.9rem;
+      font-weight: bold;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      text-align: center;
+    }
+    .pb-hint { font-size: 0.68rem; color: #e2e8f0; margin-top: 8px; opacity: 0.85; text-align: center; }
+
+    /* 開始 / 結算介面 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(11,14,20,0.94);
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 22px;
+      z-index: 10;
+      gap: 14px;
+    }
+    .hidden { display: none !important; }
+    .overlay h2 { font-size: 1.55rem; }
+    .overlay p { color: var(--muted); font-size: 0.88rem; line-height: 1.5; max-width: 380px; }
+
+    .diff-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      width: 100%;
+      max-width: 380px;
+    }
+    .diff-card {
+      background: #0f172a;
+      border: 2px solid #334155;
+      border-radius: 12px;
+      padding: 10px 12px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .diff-card strong { font-size: 0.95rem; }
+    .diff-card span { font-size: 0.76rem; color: var(--muted); }
+    .diff-card.active {
+      border-color: var(--blue);
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .diff-card[data-diff="insane"].active {
+      border-color: var(--red);
+      background: rgba(239, 68, 68, 0.14);
+    }
+    .start-actions { display: flex; gap: 10px; margin-top: 4px; }
+    .start-btn { padding: 11px 28px; font-size: 1rem; border-radius: 10px; }
+  </style>
+</head>
+<body>
+<div class="game-container" id="container">
+  <div>
+    <div class="header">
+      <div class="title">⚡ 手機續命大師</div>
+      <div class="controls">
+        <select id="difficulty" aria-label="選擇難度">
+          <option value="normal">簡單</option>
+          <option value="hard">普通</option>
+          <option value="hell">困難</option>
+          <option value="insane" selected>地獄</option>
+        </select>
+        <button id="menu-btn">主選單</button>
+        <button class="primary" id="restart-btn">重開</button>
+      </div>
+    </div>
+    <div class="status-bar">
+      <span>已充滿: <strong id="full-count">0</strong> / 4</span>
+      <span>存活時間: <strong id="timer">0.0</strong>s</span>
+    </div>
+    <div class="phones-grid" id="phones-grid"></div>
+  </div>
+
+  <div class="arena" id="arena">
+    <svg id="cable-svg">
+      <path id="cable-path" fill="none" stroke="#38bdf8" stroke-width="6" stroke-linecap="round" />
+    </svg>
+    <div class="powerbank" id="powerbank">
+      <div class="pb-screen" id="pb-screen">READY</div>
+      <div class="pb-hint">拖曳或點擊手機<br>鍵盤 1~4 切換</div>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <h2 id="ov-title">⚡ 手機續命大師</h2>
+    <p id="ov-desc">避免任何手機掉到 0%，並讓 4 台手機全部充到 100% 鎖定即獲勝</p>
+
+    <div class="diff-grid" id="diff-grid">
+      <button type="button" class="diff-card" data-diff="normal">
+        <strong>簡單</strong>
+        
+      </button>
+      <button type="button" class="diff-card" data-diff="hard">
+        <strong>普通</strong>
+        
+      </button>
+      <button type="button" class="diff-card" data-diff="hell">
+        <strong>困難</strong>
+        
+      </button>
+      <button type="button" class="diff-card active" data-diff="insane">
+        <strong>地獄 🔥</strong>
+        
+      </button>
+    </div>
+
+    <div class="start-actions">
+      <button type="button" class="primary start-btn" id="start-btn">開始遊戲</button>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const DIFFS = {
+    normal: { name: '簡單', drain: 6.5,  charge: 23, eventInterval: 5.5 },
+    hard:   { name: '普通', drain: 9.0,  charge: 28, eventInterval: 4.5 },
+    hell:   { name: '困難', drain: 11.5, charge: 33, eventInterval: 3.8 },
+    insane: { name: '地獄', drain: 14.0, charge: 39, eventInterval: 3.2 }
+  };
+
+  const EVENTS = [
+    { label: '🔥 遊戲中 1.6x', mult: 1.6 },
+    { label: '📹 直播中 1.5x', mult: 1.5 },
+    { label: '🔄 更新中 1.7x', mult: 1.7 }
+  ];
+
+  const CIRC = 2 * Math.PI * 28;
+  const grid = document.getElementById('phones-grid');
+  const pb = document.getElementById('powerbank');
+  const pbScreen = document.getElementById('pb-screen');
+  const cablePath = document.getElementById('cable-path');
+  const overlay = document.getElementById('overlay');
+  const ovTitle = document.getElementById('ov-title');
+  const ovDesc = document.getElementById('ov-desc');
+  const diffGrid = document.getElementById('diff-grid');
+  const diffCards = Array.from(document.querySelectorAll('.diff-card'));
+  const startBtn = document.getElementById('start-btn');
+  const restartBtn = document.getElementById('restart-btn');
+  const menuBtn = document.getElementById('menu-btn');
+  const diffSelect = document.getElementById('difficulty');
+  const fullCountEl = document.getElementById('full-count');
+  const timerEl = document.getElementById('timer');
+
+  let phones = [];
+  let activeIdx = 0;
+  let switchDelay = 0;
+  let running = false;
+  let elapsed = 0;
+  let eventTimer = 0;
+  let lastTime = 0;
+  let dragging = false;
+  let dragOffsetX = 0;
+  let audioCtx = null;
+
+  function syncDifficultyUI(diffKey) {
+    diffSelect.value = diffKey;
+    diffCards.forEach(card => {
+      card.classList.toggle('active', card.dataset.diff === diffKey);
+    });
+  }
+
+  diffCards.forEach(card => {
+    card.addEventListener('click', () => syncDifficultyUI(card.dataset.diff));
+  });
+
+  diffSelect.addEventListener('change', () => syncDifficultyUI(diffSelect.value));
+
+  function beep(freq, dur, type = 'sine') {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  function buildPhones() {
+    grid.innerHTML = '';
+    phones = [];
+    const initBats = [48, 36, 55, 42].sort(() => Math.random() - 0.5);
+    for (let i = 0; i < 4; i++) {
+      const el = document.createElement('div');
+      el.className = 'phone';
+      el.innerHTML = `
+        <div class="phone-key">[${i + 1}]</div>
+        <div class="ring-wrap">
+          <svg viewBox="0 0 68 68">
+            <circle class="ring-bg" cx="34" cy="34" r="28"></circle>
+            <circle class="ring-fg" cx="34" cy="34" r="28" stroke-dasharray="${CIRC}" stroke-dashoffset="0"></circle>
+          </svg>
+          <div class="bolt">⚡</div>
+        </div>
+        <div class="pct">50%</div>
+        <div class="event-tag"></div>
+      `;
+      el.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        selectPhone(i);
+      });
+      grid.appendChild(el);
+      phones.push({
+        idx: i,
+        el,
+        ring: el.querySelector('.ring-fg'),
+        bolt: el.querySelector('.bolt'),
+        pctEl: el.querySelector('.pct'),
+        tagEl: el.querySelector('.event-tag'),
+        bat: initBats[i],
+        full: false,
+        event: null,
+        eventTime: 0
+      });
+    }
+  }
+
+  function selectPhone(idx, snapPb = true) {
+    if (!running || phones[idx].full || activeIdx === idx) return;
+    activeIdx = idx;
+    switchDelay = 0.16;
+    beep(520, 0.08, 'triangle');
+    if (snapPb && !dragging) {
+      const pRect = phones[idx].el.getBoundingClientRect();
+      const aRect = document.getElementById('arena').getBoundingClientRect();
+      const targetLeft = pRect.left - aRect.left + pRect.width / 2 - pb.offsetWidth / 2;
+      pb.style.left = Math.max(8, Math.min(aRect.width - pb.offsetWidth - 8, targetLeft)) + 'px';
+    }
+  }
+
+  function showStartMenu() {
+    running = false;
+    ovTitle.textContent = '⚡ 手機續命大師';
+    ovTitle.style.color = '#f1f5f9';
+    ovDesc.textContent = '選擇難度後開始！避免任何手機掉到 0%，並讓 4 台手機全部充到 100% 鎖定即獲勝';
+    diffGrid.classList.remove('hidden');
+    startBtn.textContent = '開始遊戲';
+    overlay.classList.remove('hidden');
+  }
+
+  function startGame() {
+    buildPhones();
+    const minIdx = phones.reduce((m, p, i, arr) => p.bat < arr[m].bat ? i : m, 0);
+    activeIdx = minIdx;
+    switchDelay = 0;
+    elapsed = 0;
+    eventTimer = 2.5;
+    running = true;
+    overlay.classList.add('hidden');
+    selectPhone(minIdx, true);
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+  }
+
+  function endGame(win) {
+    running = false;
+    const diffName = DIFFS[diffSelect.value].name;
+    diffGrid.classList.remove('hidden');
+    overlay.classList.remove('hidden');
+    if (win) {
+      ovTitle.textContent = '🎉 續命成功！';
+      ovTitle.style.color = '#eab308';
+      ovDesc.textContent = `你在「${diffName}」難度下用時 ${elapsed.toFixed(1)} 秒充滿全部 4 台手機！可切換難度再次挑戰。`;
+      beep(660, 0.12);
+      setTimeout(() => beep(880, 0.25), 130);
+    } else {
+      ovTitle.textContent = '💀 手機關機了！';
+      ovTitle.style.color = '#ef4444';
+      ovDesc.textContent = `「${diffName}」撐了 ${elapsed.toFixed(1)} 秒！`;
+      beep(180, 0.35, 'sawtooth');
+    }
+    startBtn.textContent = '再挑戰一次';
+  }
+
+  function triggerRandomEvent() {
+    const candidates = phones.filter(p => !p.full && p.idx !== activeIdx && !p.event);
+    if (!candidates.length) return;
+    const target = candidates[Math.floor(Math.random() * candidates.length)];
+    const ev = EVENTS[Math.floor(Math.random() * EVENTS.length)];
+    target.event = ev;
+    target.eventTime = 4.0;
+    beep(340, 0.1, 'square');
+  }
+
+  function updateCable() {
+    const aRect = document.getElementById('arena').getBoundingClientRect();
+    const pbRect = pb.getBoundingClientRect();
+    const pRect = phones[activeIdx].el.getBoundingClientRect();
+
+    const x1 = pbRect.left - aRect.left + pbRect.width / 2;
+    const y1 = pbRect.top - aRect.top;
+    const x2 = pRect.left - aRect.left + pRect.width / 2;
+    const y2 = pRect.bottom - aRect.top;
+
+    const midY = (y1 + y2) / 2;
+    cablePath.setAttribute('d', `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`);
+    cablePath.setAttribute('stroke', switchDelay > 0 ? '#94a3b8' : '#22c55e');
+  }
+
+  function loop(now) {
+    if (!running) return;
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    elapsed += dt;
+    timerEl.textContent = elapsed.toFixed(1);
+
+    const cfg = DIFFS[diffSelect.value];
+    if (switchDelay > 0) switchDelay = Math.max(0, switchDelay - dt);
+
+    eventTimer -= dt;
+    if (eventTimer <= 0) {
+      triggerRandomEvent();
+      eventTimer = cfg.eventInterval;
+    }
+
+    let fullCount = 0;
+    for (const p of phones) {
+      if (p.event) {
+        p.eventTime -= dt;
+        if (p.eventTime <= 0) p.event = null;
+      }
+
+      if (p.full) {
+        fullCount++;
+      } else if (p.idx === activeIdx && switchDelay <= 0) {
+        p.bat += cfg.charge * dt;
+        if (p.bat >= 100) {
+          p.bat = 100;
+          p.full = true;
+          fullCount++;
+          beep(780, 0.12);
+          const next = phones.find(x => !x.full);
+          if (next) selectPhone(next.idx, true);
+        }
+      } else {
+        const mult = p.event ? p.event.mult : 1;
+        p.bat -= cfg.drain * mult * dt;
+        if (p.bat <= 0) {
+          p.bat = 0;
+          renderPhones();
+          endGame(false);
+          return;
+        }
+      }
+    }
+
+    fullCountEl.textContent = fullCount;
+    renderPhones();
+    updateCable();
+
+    if (fullCount === 4) {
+      endGame(true);
+      return;
+    }
+    requestAnimationFrame(loop);
+  }
+
+  function renderPhones() {
+    pbScreen.textContent = switchDelay > 0 ? '插線中...' : `充 #${activeIdx + 1}`;
+    for (const p of phones) {
+      const pct = Math.ceil(p.bat);
+      p.pctEl.textContent = pct + '%';
+      p.ring.style.strokeDashoffset = CIRC * (1 - p.bat / 100);
+      p.tagEl.textContent = p.full ? '✅ 已充滿' : (p.event ? p.event.label : '');
+
+      p.el.classList.remove('charging', 'low', 'full');
+      if (p.full) {
+        p.el.classList.add('full');
+        p.ring.style.stroke = '#eab308';
+        p.bolt.style.color = '#eab308';
+      } else if (p.idx === activeIdx) {
+        p.el.classList.add('charging');
+        p.ring.style.stroke = '#22c55e';
+        p.bolt.style.color = '#22c55e';
+      } else if (p.bat <= 25) {
+        p.el.classList.add('low');
+        p.ring.style.stroke = '#ef4444';
+        p.bolt.style.color = '#ef4444';
+      } else {
+        p.ring.style.stroke = '#38bdf8';
+        p.bolt.style.color = '#64748b';
+      }
+    }
+  }
+
+  pb.addEventListener('pointerdown', (e) => {
+    if (!running) return;
+    dragging = true;
+    const pbRect = pb.getBoundingClientRect();
+    dragOffsetX = e.clientX - pbRect.left;
+    pb.setPointerCapture(e.pointerId);
+  });
+
+  pb.addEventListener('pointermove', (e) => {
+    if (!dragging || !running) return;
+    const aRect = document.getElementById('arena').getBoundingClientRect();
+    let newLeft = e.clientX - aRect.left - dragOffsetX;
+    newLeft = Math.max(8, Math.min(aRect.width - pb.offsetWidth - 8, newLeft));
+    pb.style.left = newLeft + 'px';
+
+    const centerX = e.clientX;
+    phones.forEach((p, idx) => {
+      const r = p.el.getBoundingClientRect();
+      if (centerX >= r.left && centerX <= r.right) selectPhone(idx, false);
+    });
+  });
+
+  pb.addEventListener('pointerup', () => { dragging = false; });
+
+  window.addEventListener('keydown', (e) => {
+    if (['1', '2', '3', '4'].includes(e.key)) {
+      selectPhone(Number(e.key) - 1, true);
+    }
+  });
+
+  startBtn.addEventListener('click', startGame);
+  restartBtn.addEventListener('click', startGame);
+  menuBtn.addEventListener('click', showStartMenu);
+  buildPhones();
+  showStartMenu();
+});
+</script>
+</body>
+</html>
